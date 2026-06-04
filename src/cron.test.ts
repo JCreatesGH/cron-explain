@@ -1,0 +1,65 @@
+import { describe, it, expect } from "vitest";
+import { parseCron } from "./parse";
+import { humanize } from "./humanize";
+import { nextRuns } from "./next";
+
+describe("parseCron", () => {
+  it("expands * and steps", () => {
+    expect(parseCron("*/15 * * * *").minute).toEqual(new Set([0, 15, 30, 45]));
+    expect(parseCron("0 9-17 * * *").hour).toEqual(new Set([9,10,11,12,13,14,15,16,17]));
+  });
+  it("handles lists, ranges, and names", () => {
+    expect([...parseCron("0 0 * * mon-fri").dayOfWeek].sort()).toEqual([1,2,3,4,5]);
+    expect(parseCron("0 0 1,15 * *").dayOfMonth).toEqual(new Set([1, 15]));
+    expect([...parseCron("0 0 * jan *").month]).toEqual([1]);
+  });
+  it("supports @aliases", () => {
+    expect(parseCron("@daily").hour).toEqual(new Set([0]));
+    expect(parseCron("@hourly").minute).toEqual(new Set([0]));
+  });
+  it("rejects malformed input", () => {
+    expect(() => parseCron("* * *")).toThrow();
+  });
+});
+
+describe("humanize", () => {
+  it("common schedules read naturally", () => {
+    expect(humanize("0 9 * * *")).toContain("09:00");
+    expect(humanize("*/15 * * * *")).toContain("every 15 minutes");
+    expect(humanize("0 0 * * 1-5")).toContain("Monday, Tuesday, Wednesday, Thursday, Friday");
+    expect(humanize("0 0 1 * *")).toContain("the 1st");
+    expect(humanize("* * * * *")).toBe("every minute");
+  });
+  it("names months", () => {
+    expect(humanize("0 0 1 1 *")).toContain("January");
+  });
+});
+
+describe("nextRuns", () => {
+  const from = new Date(Date.UTC(2026, 5, 1, 8, 30, 0)); // 2026-06-01 08:30 UTC, a Monday
+
+  it("computes the next N occurrences", () => {
+    const runs = nextRuns("0 9 * * *", 3, from);
+    expect(runs).toHaveLength(3);
+    expect(runs[0].toISOString()).toBe("2026-06-01T09:00:00.000Z");
+    expect(runs[1].toISOString()).toBe("2026-06-02T09:00:00.000Z");
+  });
+
+  it("respects day-of-week", () => {
+    const runs = nextRuns("0 0 * * 6", 1, from);  // next Saturday
+    expect(runs[0].getUTCDay()).toBe(6);
+  });
+
+  it("every-15-min lands on quarter hours", () => {
+    const runs = nextRuns("*/15 * * * *", 2, from);
+    expect(runs[0].toISOString()).toBe("2026-06-01T08:45:00.000Z");
+    expect(runs[1].toISOString()).toBe("2026-06-01T09:00:00.000Z");
+  });
+
+  it("DOM or DOW (Vixie rule) when both restricted", () => {
+    // 15th OR any Friday
+    const runs = nextRuns("0 0 15 * 5", 4, from);
+    const days = runs.map((d) => d.getUTCDate());
+    expect(days).toContain(15);            // the 15th matched even though it's not Friday
+  });
+});
