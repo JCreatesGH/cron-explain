@@ -21,27 +21,44 @@ const ALIASES: Record<string, string> = {
 const MONTHS = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
 const DOWS = ["sun","mon","tue","wed","thu","fri","sat"];
 
-function token(t: string, field: string): number {
+function token(t: string, field: keyof typeof RANGES): number {
   const low = t.toLowerCase();
   if (field === "month") { const i = MONTHS.indexOf(low); if (i >= 0) return i + 1; }
   if (field === "dayOfWeek") { const i = DOWS.indexOf(low); if (i >= 0) return i; }
+  if (!/^\d+$/.test(t)) throw new Error(`invalid value "${t}" in ${field} field`);
   const n = parseInt(t, 10);
-  if (Number.isNaN(n)) throw new Error(`invalid token "${t}" in ${field}`);
+  const [lo, hi] = RANGES[field];
+  // day-of-week accepts 7 as an alias for Sunday (normalized to 0 later).
+  const max = field === "dayOfWeek" ? 7 : hi;
+  if (n < lo || n > max) throw new Error(`value ${n} out of range for ${field} field (${lo}-${hi})`);
   return n;
 }
 
 function parseField(spec: string, field: keyof typeof RANGES): Set<number> {
   const [lo, hi] = RANGES[field];
   const out = new Set<number>();
+  if (spec === "") throw new Error(`empty ${field} field`);
   for (const part of spec.split(",")) {
     let step = 1;
     let body = part;
     const slash = part.indexOf("/");
-    if (slash >= 0) { step = parseInt(part.slice(slash + 1), 10); body = part.slice(0, slash); }
+    if (slash >= 0) {
+      const stepStr = part.slice(slash + 1);
+      if (!/^\d+$/.test(stepStr)) throw new Error(`invalid step "/${stepStr}" in ${field} field`);
+      step = parseInt(stepStr, 10);
+      if (step < 1) throw new Error(`step must be >= 1 in ${field} field, got ${step}`);
+      body = part.slice(0, slash);
+    }
     let start = lo, end = hi;
-    if (body !== "*" ) {
-      if (body.includes("-")) { const [a, b] = body.split("-"); start = token(a, field); end = token(b, field); }
-      else { start = end = token(body, field); if (slash >= 0) end = hi; }
+    if (body !== "*") {
+      if (body.includes("-")) {
+        const [a, b] = body.split("-");
+        start = token(a, field); end = token(b, field);
+        if (start > end) throw new Error(`reversed range ${start}-${end} in ${field} field`);
+      } else {
+        start = end = token(body, field);
+        if (slash >= 0) end = hi;   // "5/10" means "from 5, every 10"
+      }
     }
     for (let v = start; v <= end; v += step) out.add(field === "dayOfWeek" && v === 7 ? 0 : v);
   }
@@ -49,8 +66,13 @@ function parseField(spec: string, field: keyof typeof RANGES): Set<number> {
 }
 
 export function parseCron(expression: string): CronFields {
+  if (typeof expression !== "string" || expression.trim() === "") {
+    throw new Error("empty cron expression");
+  }
   const expr = (ALIASES[expression.trim()] ?? expression).trim().split(/\s+/);
-  if (expr.length !== 5) throw new Error("expected 5 cron fields");
+  if (expr.length !== 5) {
+    throw new Error(`expected 5 cron fields, got ${expr.length} ("${expression.trim()}")`);
+  }
   const [mi, ho, dom, mo, dow] = expr;
   return {
     minute: parseField(mi, "minute"),
@@ -61,4 +83,9 @@ export function parseCron(expression: string): CronFields {
     domRestricted: dom !== "*",
     dowRestricted: dow !== "*",
   };
+}
+
+/** Returns true if `expression` is a parseable cron expression, false otherwise. */
+export function isValidCron(expression: string): boolean {
+  try { parseCron(expression); return true; } catch { return false; }
 }
