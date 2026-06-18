@@ -9,6 +9,7 @@ Usage:
 Examples:
   cron-explain "*/15 * * * *"
   cron-explain "0 9 * * 1-5" --next 3
+  cron-explain "*/30 * * * * *"      # 6-field (with seconds)
   cron-explain "@daily"
 
 Options:
@@ -37,8 +38,10 @@ export function run(args: string[]): { code: number; output: string } {
   try {
     const desc = humanize(expr);
     const runs = nextRuns(expr, count);
+    // show seconds in the timestamps only when the schedule actually uses them
+    const width = runs.some((r) => r.getUTCSeconds() !== 0) ? 19 : 16;
     const lines = [desc, "", `Next ${runs.length} run${runs.length === 1 ? "" : "s"} (UTC):`];
-    for (const r of runs) lines.push("  " + r.toISOString().slice(0, 16).replace("T", " "));
+    for (const r of runs) lines.push("  " + r.toISOString().slice(0, width).replace("T", " "));
     return { code: 0, output: lines.join("\n") };
   } catch (e) {
     return { code: 1, output: `Error: ${(e as Error).message}` };

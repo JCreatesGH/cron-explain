@@ -22,6 +22,7 @@ import { humanize, nextRuns, prevRuns, isValidCron, parseCron } from "cron-expla
 humanize("*/15 * * * *");   // "every 15 minutes"
 humanize("0 9 * * 1-5");    // "at 09:00 on Monday, Tuesday, Wednesday, Thursday, Friday"
 humanize("@daily");         // "at 00:00"
+humanize("*/15 * * * * *"); // "every 15 seconds"  (6-field, seconds-first)
 
 nextRuns("0 9 * * 1-5", 5); // the next 5 run times (Date[]), weekends skipped
 prevRuns("0 9 * * 1-5", 5); // the previous 5 run times, newest first
@@ -48,11 +49,13 @@ Next 3 runs (UTC):
 
 ## Supports
 
+- **5- and 6-field** expressions — a 6-field expression adds a leading **seconds** field (Quartz / Spring `@Scheduled` / many modern schedulers); 5-field expressions behave exactly as before.
 - **Steps** `*/15`, **ranges** `9-17`, **lists** `1,15`, and `*`
 - **Names** — `mon-fri`, `jan`, etc.
+- **Quartz `?`** — `?` in the day-of-month or day-of-week field means "no specific value" (treated as `*`).
 - **Aliases** — `@yearly @monthly @weekly @daily @hourly`
 - **Strict validation** — out-of-range values (`60` minutes), zero/negative steps (`*/0`), reversed ranges (`5-1`), and garbage tokens are rejected with a precise message instead of silently misbehaving.
-- **Next- and previous-run computation** in UTC, with the correct **Vixie-cron rule**: when both day-of-month and day-of-week are restricted, a date matches if *either* matches.
+- **Next- and previous-run computation** in UTC (second-accurate for sub-minute schedules), with the correct **Vixie-cron rule**: when both day-of-month and day-of-week are restricted, a date matches if *either* matches.
 
 ## API
 
@@ -67,7 +70,7 @@ Next 3 runs (UTC):
 ## Development
 
 ```bash
-npm install && npm test    # 25 tests
+npm install && npm test    # 31 tests
 npm run build              # tsc, clean
 ```
 

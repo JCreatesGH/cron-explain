@@ -1,7 +1,7 @@
 {
   "name": "cron-explain",
-  "version": "0.1.0",
-  "description": "Humanize cron expressions and preview their next run times. Zero dependencies.",
+  "version": "0.2.0",
+  "description": "Humanize 5- and 6-field cron expressions and preview their next run times. Zero dependencies.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -25,7 +25,9 @@
     "humanize",
     "parser",
     "cli",
-    "next-run"
+    "next-run",
+    "quartz",
+    "seconds"
   ],
   "author": "Joshua John <josh202@gmail.com>",
   "license": "MIT",

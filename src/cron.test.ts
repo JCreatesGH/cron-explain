@@ -20,6 +20,23 @@ describe("parseCron", () => {
   it("rejects malformed input", () => {
     expect(() => parseCron("* * *")).toThrow();
   });
+
+  it("accepts a 6-field (seconds-first) expression", () => {
+    const f = parseCron("*/15 * * * * *");
+    expect(f.second).toEqual(new Set([0, 15, 30, 45]));
+    expect(f.minute.size).toBe(60);
+  });
+
+  it("defaults seconds to {0} for a 5-field expression", () => {
+    expect(parseCron("0 9 * * *").second).toEqual(new Set([0]));
+  });
+
+  it("treats Quartz `?` in day fields as unrestricted", () => {
+    const f = parseCron("0 0 ? * MON");
+    expect(f.domRestricted).toBe(false);
+    expect(f.dowRestricted).toBe(true);
+    expect(parseCron("0 0 1 * ?").dowRestricted).toBe(false);
+  });
 });
 
 describe("humanize", () => {
@@ -32,6 +49,15 @@ describe("humanize", () => {
   });
   it("names months", () => {
     expect(humanize("0 0 1 1 *")).toContain("January");
+  });
+
+  it("describes sub-minute (6-field) schedules", () => {
+    expect(humanize("*/15 * * * * *")).toContain("every 15 seconds");
+    expect(humanize("30 0 9 * * *")).toContain("09:00:30");   // at 09:00:30
+  });
+
+  it("ignores the seconds field when it is just 0", () => {
+    expect(humanize("0 0 9 * * *")).toBe(humanize("0 9 * * *"));
   });
 });
 
@@ -61,5 +87,11 @@ describe("nextRuns", () => {
     const runs = nextRuns("0 0 15 * 5", 4, from);
     const days = runs.map((d) => d.getUTCDate());
     expect(days).toContain(15);            // the 15th matched even though it's not Friday
+  });
+
+  it("scans second-by-second for a 6-field schedule", () => {
+    const runs = nextRuns("*/15 * * * * *", 2, from);  // from = 08:30:00
+    expect(runs[0].toISOString()).toBe("2026-06-01T08:30:15.000Z");
+    expect(runs[1].toISOString()).toBe("2026-06-01T08:30:30.000Z");
   });
 });

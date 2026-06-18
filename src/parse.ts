@@ -1,5 +1,7 @@
-// Parse a standard 5-field cron expression into per-field allowed-value sets.
+// Parse a standard 5-field (or 6-field, seconds-first) cron expression into
+// per-field allowed-value sets.
 export interface CronFields {
+  second: Set<number>;      // 0-59 (always {0} for a 5-field expression)
   minute: Set<number>;
   hour: Set<number>;
   dayOfMonth: Set<number>;
@@ -10,7 +12,7 @@ export interface CronFields {
 }
 
 const RANGES: Record<string, [number, number]> = {
-  minute: [0, 59], hour: [0, 23], dayOfMonth: [1, 31], month: [1, 12], dayOfWeek: [0, 6],
+  second: [0, 59], minute: [0, 59], hour: [0, 23], dayOfMonth: [1, 31], month: [1, 12], dayOfWeek: [0, 6],
 };
 
 const ALIASES: Record<string, string> = {
@@ -69,12 +71,17 @@ export function parseCron(expression: string): CronFields {
   if (typeof expression !== "string" || expression.trim() === "") {
     throw new Error("empty cron expression");
   }
-  const expr = (ALIASES[expression.trim()] ?? expression).trim().split(/\s+/);
-  if (expr.length !== 5) {
-    throw new Error(`expected 5 cron fields, got ${expr.length} ("${expression.trim()}")`);
+  const raw = (ALIASES[expression.trim()] ?? expression).trim().split(/\s+/);
+  if (raw.length !== 5 && raw.length !== 6) {
+    throw new Error(`expected 5 or 6 cron fields, got ${raw.length} ("${expression.trim()}")`);
   }
-  const [mi, ho, dom, mo, dow] = expr;
+  // A 6-field expression prepends a seconds field; 5-field defaults seconds to 0.
+  const [se, mi, ho, dom0, mo, dow0] = raw.length === 6 ? raw : ["0", ...raw];
+  // Quartz `?` in day-of-month / day-of-week means "no specific value" (≡ *).
+  const dom = dom0 === "?" ? "*" : dom0;
+  const dow = dow0 === "?" ? "*" : dow0;
   return {
+    second: parseField(se, "second"),
     minute: parseField(mi, "minute"),
     hour: parseField(ho, "hour"),
     dayOfMonth: parseField(dom, "dayOfMonth"),

@@ -1,6 +1,7 @@
 import { CronFields, parseCron } from "./parse.js";
 
 function matches(f: CronFields, d: Date): boolean {
+  if (!f.second.has(d.getUTCSeconds())) return false;
   if (!f.minute.has(d.getUTCMinutes())) return false;
   if (!f.hour.has(d.getUTCHours())) return false;
   if (!f.month.has(d.getUTCMonth() + 1)) return false;
@@ -13,38 +14,43 @@ function matches(f: CronFields, d: Date): boolean {
   return true;
 }
 
-const MAX_ITERS = 366 * 24 * 60 + 10;   // up to ~1 year of minutes
+// True when the expression cares about seconds (a 6-field expr with non-{0} seconds);
+// such schedules must be scanned second-by-second rather than minute-by-minute.
+function subMinute(f: CronFields): boolean {
+  return !(f.second.size === 1 && f.second.has(0));
+}
 
-export function nextRuns(expression: string, count = 5, from: Date = new Date()): Date[] {
+const MAX_MINUTES = 366 * 24 * 60 + 10;        // up to ~1 year of minutes
+const MAX_SECONDS = 366 * 24 * 60 * 60 + 10;   // …or seconds, for sub-minute schedules
+
+function scan(expression: string, count: number, from: Date, dir: 1 | -1): Date[] {
   const f = parseCron(expression);
+  const bySecond = subMinute(f);
   const out: Date[] = [];
-  // start at the next whole minute
   const d = new Date(from);
-  d.setUTCSeconds(0, 0);
-  d.setUTCMinutes(d.getUTCMinutes() + 1);
+  d.setUTCMilliseconds(0);
+  if (bySecond) {
+    d.setUTCSeconds(d.getUTCSeconds() + dir);
+  } else {
+    d.setUTCSeconds(0);
+    d.setUTCMinutes(d.getUTCMinutes() + dir);
+  }
+  const stepUnit = bySecond ? 1000 : 60_000;
+  const max = bySecond ? MAX_SECONDS : MAX_MINUTES;
   let guard = 0;
-  while (out.length < count && guard < MAX_ITERS) {
+  while (out.length < count && guard < max) {
     if (matches(f, d)) out.push(new Date(d));
-    d.setUTCMinutes(d.getUTCMinutes() + 1);
+    d.setTime(d.getTime() + dir * stepUnit);
     guard++;
   }
   return out;
 }
 
+export function nextRuns(expression: string, count = 5, from: Date = new Date()): Date[] {
+  return scan(expression, count, from, 1);
+}
+
 /** The most recent `count` run times strictly before `from`, newest first. */
 export function prevRuns(expression: string, count = 5, from: Date = new Date()): Date[] {
-  const f = parseCron(expression);
-  const out: Date[] = [];
-  // start at the previous whole minute
-  const d = new Date(from);
-  d.setUTCSeconds(0, 0);
-  d.setUTCMilliseconds(0);
-  d.setUTCMinutes(d.getUTCMinutes() - 1);
-  let guard = 0;
-  while (out.length < count && guard < MAX_ITERS) {
-    if (matches(f, d)) out.push(new Date(d));
-    d.setUTCMinutes(d.getUTCMinutes() - 1);
-    guard++;
-  }
-  return out;
+  return scan(expression, count, from, -1);
 }

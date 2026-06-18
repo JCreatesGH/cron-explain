@@ -27,7 +27,7 @@ describe("validation", () => {
   });
 
   it("rejects the wrong number of fields with a helpful message", () => {
-    expect(() => parseCron("* * *")).toThrow(/expected 5 cron fields, got 3/);
+    expect(() => parseCron("* * *")).toThrow(/expected 5 or 6 cron fields, got 3/);
     expect(() => parseCron("")).toThrow(/empty cron expression/);
   });
 

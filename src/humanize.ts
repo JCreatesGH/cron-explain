@@ -20,9 +20,21 @@ function listOrEvery(set: Set<number>, full: number, fmt: (n: number) => string,
 export function humanize(expression: string): string {
   const f = parseCron(expression);
   const pad = (n: number) => String(n).padStart(2, "0");
+  const secRestricted = !(f.second.size === 1 && f.second.has(0));
 
-  // time component
-  let time: string;
+  // sub-minute (seconds) component, handled before the minute/hour logic
+  let time: string | undefined;
+  if (secRestricted && f.minute.size === 60 && f.hour.size === 24) {
+    const secStep = listOrEvery(f.second, 60, (s) => `second ${s}`, "second");
+    time = secStep && secStep.startsWith("every")
+      ? secStep
+      : `every minute at ${[...f.second].sort((a, b) => a - b).map((s) => `:${pad(s)}`).join(", ")}`;
+  } else if (secRestricted && f.minute.size === 1 && f.hour.size === 1 && f.second.size === 1) {
+    time = `at ${pad([...f.hour][0])}:${pad([...f.minute][0])}:${pad([...f.second][0])}`;
+  }
+
+  // time component (minute/hour) — used when not a clean sub-minute case above
+  if (time === undefined) {
   if (f.minute.size === 60 && f.hour.size === 24) time = "every minute";
   else if (f.minute.size === 1 && f.hour.size === 24) {
     const m = [...f.minute][0];
@@ -41,6 +53,12 @@ export function humanize(expression: string): string {
       for (const h of hrs) for (const m of mins) times.push(`${pad(h)}:${pad(m)}`);
       time = times.length <= 6 ? `at ${times.join(", ")}` : `at ${times.length} times a day`;
     }
+  }
+  // residual sub-minute case: append the seconds as a qualifier
+  if (secRestricted) {
+    const secs = [...f.second].sort((a, b) => a - b);
+    time += ` (at second${secs.length > 1 ? "s" : ""} ${secs.join(", ")})`;
+  }
   }
 
   // day component
