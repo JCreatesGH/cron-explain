@@ -1,7 +1,7 @@
 {
   "name": "cron-explain",
-  "version": "0.2.0",
-  "description": "Humanize 5- and 6-field cron expressions and preview their next run times. Zero dependencies.",
+  "version": "0.3.0",
+  "description": "Humanize 5- and 6-field cron expressions and preview their next run times in any IANA time zone. Zero dependencies.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

@@ -3,6 +3,18 @@
 All notable changes are documented here, following
 [Keep a Changelog](https://keepachangelog.com/) and [SemVer](https://semver.org/).
 
+## [0.3.0]
+
+### Added
+- **Time-zone-aware run computation.** `nextRuns` and `prevRuns` take an optional IANA `tz`
+  (e.g. `"America/New_York"`); the schedule is evaluated against that zone's wall clock,
+  **DST included**, via the built-in `Intl` database — still zero runtime dependencies. The
+  returned values remain absolute `Date` instants.
+- CLI `--tz, -z <zone>` flag; the run list is labeled with, and formatted in, the chosen zone.
+
+### Notes
+- Omitting `tz` preserves the previous UTC behavior exactly.
+
 ## [0.2.0]
 
 ### Added

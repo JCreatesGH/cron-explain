@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { parseCron } from "./parse";
 import { humanize } from "./humanize";
-import { nextRuns } from "./next";
+import { nextRuns, prevRuns } from "./next";
 
 describe("parseCron", () => {
   it("expands * and steps", () => {
@@ -93,5 +93,44 @@ describe("nextRuns", () => {
     const runs = nextRuns("*/15 * * * * *", 2, from);  // from = 08:30:00
     expect(runs[0].toISOString()).toBe("2026-06-01T08:30:15.000Z");
     expect(runs[1].toISOString()).toBe("2026-06-01T08:30:30.000Z");
+  });
+});
+
+describe("nextRuns time zones", () => {
+  it("evaluates the schedule in the given IANA zone (standard time)", () => {
+    // noon in New York on a January day = 17:00 UTC (EST, UTC-5)
+    const from = new Date("2024-01-01T00:00:00Z");
+    const runs = nextRuns("0 12 * * *", 1, from, "America/New_York");
+    expect(runs[0].toISOString()).toBe("2024-01-01T17:00:00.000Z");
+  });
+
+  it("handles daylight saving time (summer offset differs)", () => {
+    // noon in New York on a July day = 16:00 UTC (EDT, UTC-4)
+    const from = new Date("2024-07-01T00:00:00Z");
+    const runs = nextRuns("0 12 * * *", 1, from, "America/New_York");
+    expect(runs[0].toISOString()).toBe("2024-07-01T16:00:00.000Z");
+  });
+
+  it("evaluates day-of-week in the target zone, not UTC", () => {
+    // 23:00 Mon in New York is already Tue 04:00 UTC — DOW must follow NY.
+    const from = new Date("2024-01-01T00:00:00Z"); // Mon
+    const runs = nextRuns("0 23 * * 1", 1, from, "America/New_York"); // 23:00 on Monday NY
+    expect(runs[0].toISOString()).toBe("2024-01-02T04:00:00.000Z");
+    expect(runs[0].getUTCDay()).toBe(2); // Tuesday in UTC, but Monday 23:00 in NY
+  });
+
+  it("prevRuns honors the zone too", () => {
+    const from = new Date("2024-01-02T00:00:00Z");
+    const runs = prevRuns("0 12 * * *", 1, from, "America/New_York");
+    expect(runs[0].toISOString()).toBe("2024-01-01T17:00:00.000Z");
+  });
+
+  it("UTC behavior is unchanged when no zone is passed", () => {
+    const from = new Date("2024-01-01T00:00:00Z");
+    expect(nextRuns("0 12 * * *", 1, from)[0].toISOString()).toBe("2024-01-01T12:00:00.000Z");
+  });
+
+  it("throws on an unknown time zone", () => {
+    expect(() => nextRuns("0 12 * * *", 1, new Date(), "Mars/Olympus_Mons")).toThrow(/unknown time zone/);
   });
 });

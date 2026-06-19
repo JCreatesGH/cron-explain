@@ -38,4 +38,16 @@ describe("cli", () => {
     expect(r.code).toBe(1);
     expect(r.output).toMatch(/positive integer/);
   });
+
+  it("labels the run list with the requested time zone", () => {
+    const r = run(["0 9 * * *", "--tz", "America/New_York", "--next", "1"]);
+    expect(r.code).toBe(0);
+    expect(r.output).toContain("Next 1 run (America/New_York):");
+  });
+
+  it("errors on an unknown time zone", () => {
+    const r = run(["@daily", "--tz", "Nowhere/Imaginary"]);
+    expect(r.code).toBe(1);
+    expect(r.output).toMatch(/unknown time zone/);
+  });
 });
